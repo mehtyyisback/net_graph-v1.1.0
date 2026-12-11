@@ -12,27 +12,37 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.8'
 
-      - name: Extract project
+      - name: Extract source
         run: unzip -o net_graph_for_mc_source.zip -d source
 
-      - name: Build JAR
-        run: gradle -p source/net_graph_for_mc_v2 build --no-daemon
+      - name: Find project folder
+        run: |
+          PROJECT_DIR=$(dirname "$(find source -name build.gradle -print -quit)")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Found project: $PROJECT_DIR"
+
+      - name: Build mod
+        run: gradle -p "$PROJECT_DIR" build --no-daemon
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: net-graph-forge-1.20.1-v1.1.0
-          path: source/net_graph_for_mc_v2/build/libs/*.jar
+          path: source/**/build/libs/*.jar
           if-no-files-found: error
