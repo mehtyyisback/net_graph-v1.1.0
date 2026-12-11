@@ -17,7 +17,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -28,21 +28,38 @@ jobs:
         with:
           gradle-version: '8.8'
 
-      - name: Extract source
-        run: unzip -o net_graph_for_mc_source.zip -d source
-
-      - name: Find project folder
+      - name: Check ZIP
         run: |
-          PROJECT_DIR=$(dirname "$(find source -name build.gradle -print -quit)")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-          echo "Found project: $PROJECT_DIR"
+          test -f net_graph_for_mc_v1.1.0_source.zip
 
-      - name: Build mod
-        run: gradle -p "$PROJECT_DIR" build --no-daemon
+      - name: Extract source
+        run: |
+          unzip -o net_graph_for_mc_v1.1.0_source.zip -d source
+
+      - name: Locate project
+        run: |
+          BUILD_FILE=$(find source -name build.gradle -print -quit)
+          test -n "$BUILD_FILE"
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+      - name: Compile mod
+        run: |
+          gradle -p "$PROJECT_DIR" clean build --no-daemon
+
+      - name: Prepare JAR
+        run: |
+          mkdir -p output
+          find "$PROJECT_DIR/build/libs" \
+            -maxdepth 1 -name '*.jar' \
+            ! -name '*-sources.jar' \
+            ! -name '*-dev.jar' \
+            -exec cp {} output/ \;
+          test -n "$(find output -name '*.jar' -print -quit)"
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
           name: net-graph-forge-1.20.1-v1.1.0
-          path: source/**/build/libs/*.jar
+          path: output/*.jar
           if-no-files-found: error
